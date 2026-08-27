@@ -51,6 +51,17 @@ def test_web_defaults_to_trae(tmp_path: Path, monkeypatch) -> None:
     assert manager.default_model == "DeepSeek-V4-Flash"
 
 
+def test_web_uses_a_real_select_for_trae_models() -> None:
+    static_dir = Path(__file__).parents[2] / "craft_agent" / "web" / "static"
+    page = (static_dir / "index.html").read_text(encoding="utf-8")
+    script = (static_dir / "app.js").read_text(encoding="utf-8")
+
+    assert '<select id="trae-model"' in page
+    assert '<input id="custom-model"' in page
+    assert "<datalist" not in page
+    assert "for (const item of state.traeModels)" in script
+
+
 def test_approval_broker_blocks_until_browser_resolves() -> None:
     hub = EventHub()
     broker = ApprovalBroker(hub, timeout_seconds=2)

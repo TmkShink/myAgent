@@ -34,7 +34,8 @@ function setActive(active) {
   $("#cancel-run").disabled = !active;
   $("#send").disabled = active;
   $("#provider").disabled = active;
-  $("#model").disabled = active;
+  $("#trae-model").disabled = active;
+  $("#custom-model").disabled = active;
   $("#run-mode").disabled = active;
   $("#permission").disabled = active;
   $("#reasoning").disabled = active;
@@ -212,10 +213,9 @@ async function loadSession(sessionId) {
   $("#session-title").textContent = session.current_task || session.summary || sessionId.slice(0, 12);
   $("#run-subtitle").textContent = `${session.provider || "provider"} · ${session.model || "model"}`;
   if (session.provider) $("#provider").value = session.provider;
-  if (session.model) $("#model").value = session.model;
   if (session.permission_mode) $("#permission").value = session.permission_mode;
   if (session.run_mode) $("#run-mode").value = session.run_mode;
-  updateModelOptions();
+  updateModelOptions(session.model || null);
   $("#phase").textContent = session.phase;
   $("#metric-turn").textContent = session.turn;
   $("#metric-input").textContent = compactNumber(session.input_tokens);
@@ -256,20 +256,32 @@ function parentPath(path) {
   return parts.join("/") || ".";
 }
 
-function updateModelOptions() {
-  const datalist = $("#model-options");
-  datalist.replaceChildren();
-  if ($("#provider").value === "trae") {
+function selectedModel() {
+  return $("#provider").value === "trae" ? $("#trae-model").value : $("#custom-model").value.trim();
+}
+
+function updateModelOptions(preferredModel = null) {
+  const traeSelect = $("#trae-model");
+  const customInput = $("#custom-model");
+  const isTrae = $("#provider").value === "trae";
+  traeSelect.classList.toggle("hidden", !isTrae);
+  customInput.classList.toggle("hidden", isTrae);
+  if (isTrae) {
+    const previous = preferredModel || traeSelect.value;
+    traeSelect.replaceChildren();
     for (const item of state.traeModels) {
       const option = document.createElement("option");
       option.value = item.model;
-      datalist.append(option);
+      const context = item.context_window ? `${Math.round(item.context_window / 1000)}k` : "?";
+      option.textContent = `${item.model} · ${context}`;
+      traeSelect.append(option);
     }
-    if (!$("#model").value || !state.traeModels.some((item) => item.model === $("#model").value)) {
-      $("#model").value = state.traeModels.some((item) => item.model === "DeepSeek-V4-Flash") ? "DeepSeek-V4-Flash" : (state.traeModels[0]?.model || "");
-    }
-  } else if (!$("#model").value) {
-    $("#model").value = "gpt-4.1-mini";
+    const fallback = state.traeModels.some((item) => item.model === "DeepSeek-V4-Flash")
+      ? "DeepSeek-V4-Flash"
+      : (state.traeModels[0]?.model || "");
+    traeSelect.value = state.traeModels.some((item) => item.model === previous) ? previous : fallback;
+  } else {
+    customInput.value = preferredModel || customInput.value || "gpt-4.1-mini";
   }
 }
 
@@ -339,7 +351,7 @@ async function submitTask(event) {
     const payload = {
       task,
       provider: $("#provider").value,
-      model: $("#model").value,
+      model: selectedModel(),
       run_mode: $("#run-mode").value,
       permission_mode: $("#permission").value,
       reasoning_effort: $("#reasoning").value || null,
@@ -372,8 +384,7 @@ async function bootstrap() {
     $("#workspace").textContent = data.workspace;
     $("#workspace").title = data.workspace;
     $("#provider").value = data.defaults.provider || "trae";
-    $("#model").value = data.defaults.model || "";
-    updateModelOptions();
+    updateModelOptions(data.defaults.model || null);
     renderStatus(data.status);
     await Promise.all([refreshSessions(), loadFiles(".")]);
   } catch (error) {
@@ -403,7 +414,7 @@ $("#task").addEventListener("keydown", (event) => {
     $("#composer").requestSubmit();
   }
 });
-$("#provider").addEventListener("change", () => { $("#model").value = ""; updateModelOptions(); });
+$("#provider").addEventListener("change", () => updateModelOptions());
 $("#new-session").addEventListener("click", () => { if (!state.active) clearConversation(); });
 $("#refresh-sessions").addEventListener("click", () => refreshSessions().catch((error) => showToast(error.message)));
 $("#files-up").addEventListener("click", () => loadFiles(parentPath(state.filePath)).catch((error) => showToast(error.message)));

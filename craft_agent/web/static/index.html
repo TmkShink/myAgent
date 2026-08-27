@@ -61,7 +61,10 @@
             <section class="inspector-card">
               <div class="inspector-title">运行配置</div>
               <label>Provider<select id="provider"><option value="trae">TRAE</option><option value="openai">OpenAI compatible</option></select></label>
-              <label>模型<input id="model" list="model-options" autocomplete="off" /><datalist id="model-options"></datalist></label>
+              <label>模型
+                <select id="trae-model" aria-label="TRAE 模型"></select>
+                <input id="custom-model" class="hidden" aria-label="自定义模型" autocomplete="off" placeholder="输入模型名称" />
+              </label>
               <div class="two-columns">
                 <label>模式<select id="run-mode"><option value="execute">执行</option><option value="plan">只读计划</option></select></label>
                 <label>权限<select id="permission"><option value="standard">Standard</option><option value="safe">Safe</option><option value="yolo">Yolo</option></select></label>
