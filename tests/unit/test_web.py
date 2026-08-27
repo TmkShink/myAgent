@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import json
+import threading
+from pathlib import Path
+
+import httpx
+import pytest
+
+from craft_agent.model import ModelResponse, ScriptedModel, ToolCall
+from craft_agent.web.runner import ApprovalBroker, EventHub, WebRunManager
+from craft_agent.web.server import WebServer
+
+
+def _finishing_model() -> ScriptedModel:
+    return ScriptedModel(
+        [
+            ModelResponse(
+                tool_calls=[
+                    ToolCall(
+                        id="finish-1",
+                        name="finish",
+                        arguments={"summary": "Inspection complete", "success": True},
+                        raw_arguments='{"summary":"Inspection complete","success":true}',
+                    )
+                ],
+                finish_reason="tool_calls",
+            )
+        ]
+    )
+
+
+def test_event_hub_replays_history_and_fans_out() -> None:
+    hub = EventHub()
+    first = hub.publish("one", value=1)
+    subscriber = hub.subscribe(after_id=0)
+
+    assert subscriber.get_nowait() == first
+    second = hub.publish("two", value=2)
+    assert subscriber.get_nowait() == second
+    hub.unsubscribe(subscriber)
+
+
+def test_approval_broker_blocks_until_browser_resolves() -> None:
+    hub = EventHub()
+    broker = ApprovalBroker(hub, timeout_seconds=2)
+    result: list[bool] = []
+    thread = threading.Thread(
+        target=lambda: result.append(broker.request("run_command", "network"))
+    )
+    thread.start()
+
+    approval = hub.subscribe().get(timeout=1)
+    assert approval.type == "approval_requested"
+    assert broker.resolve(approval.data["approval_id"], True)
+    thread.join(timeout=1)
+
+    assert result == [True]
+
+
+def test_web_run_manager_executes_real_agent_loop(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("CRAFT_API_KEY", "test-key")
+    manager = WebRunManager(
+        tmp_path,
+        default_provider="openai",
+        default_model="fake",
+        model_factory=lambda _config, _state: _finishing_model(),
+    )
+    subscriber = manager.events.subscribe()
+
+    session_id = manager.start("Inspect only", run_mode="plan")
+    assert manager._thread is not None
+    manager._thread.join(timeout=3)
+
+    events = []
+    while not subscriber.empty():
+        events.append(subscriber.get_nowait().type)
+    state = manager.sessions.resume(session_id)
+    assert "run_started" in events
+    assert "run_finished" in events
+    assert state.summary == "Inspection complete"
+    assert not manager.active
+
+
+def test_local_http_server_serves_ui_and_protects_post_routes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("CRAFT_API_KEY", "test-key")
+    manager = WebRunManager(tmp_path, default_provider="openai", default_model="fake")
+    try:
+        server = WebServer(tmp_path, port=0, manager=manager)
+    except PermissionError:
+        pytest.skip("sandbox does not allow binding a localhost socket")
+    server.start()
+    try:
+        page = httpx.get(server.url, timeout=3)
+        bootstrap = httpx.get(f"{server.url}/api/bootstrap", timeout=3)
+        rejected = httpx.post(
+            f"{server.url}/api/cancel",
+            headers={"content-type": "application/json"},
+            content=json.dumps({}),
+            timeout=3,
+        )
+    finally:
+        server.shutdown()
+
+    assert page.status_code == 200
+    assert "CraftAgent" in page.text
+    assert bootstrap.json()["workspace"] == str(tmp_path)
+    assert rejected.status_code == 403

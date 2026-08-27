@@ -40,3 +40,14 @@ def test_trae_provider_and_model_catalog_commands_parse() -> None:
     assert run.model == "DeepSeek-V4-Flash"
     assert models.command == "models"
     assert models.json is True
+
+
+def test_web_command_parses_local_server_options() -> None:
+    args = _parser().parse_args(
+        ["web", "--provider", "trae", "--model", "DeepSeek-V4-Flash", "--port", "9000"]
+    )
+
+    assert args.command == "web"
+    assert args.host == "127.0.0.1"
+    assert args.port == 9000
+    assert args.provider == "trae"

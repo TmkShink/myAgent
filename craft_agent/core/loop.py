@@ -110,6 +110,17 @@ class AgentLoop:
             self._persist()
         return await self._drive(task)
 
+    def cancel(self, summary: str = "Cancelled by user.") -> AgentRunResult:
+        """Persist a cooperative cancellation requested by a client surface."""
+        if self.state.phase in {AgentPhase.DONE, AgentPhase.FAILED}:
+            return AgentRunResult(
+                success=self.state.phase is AgentPhase.DONE,
+                summary=self.state.summary,
+                reason=self.state.terminal_reason or self.state.phase.value,
+                state=self.state,
+            )
+        return self._terminate(False, "cancelled", summary)
+
     async def _drive(self, task: str) -> AgentRunResult:
         while self.state.phase not in {AgentPhase.DONE, AgentPhase.FAILED}:
             budget_result = self._check_budgets()

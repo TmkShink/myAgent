@@ -10,9 +10,10 @@ from craft_agent.config import AgentConfig, ensure_workspace
 from craft_agent.core.loop import AgentLoop, AgentRunResult
 from craft_agent.core.state import AgentPhase, AgentState
 from craft_agent.harness import EvalCase, EvalRunner, EvalSuite, SessionReplay
-from craft_agent.model import OpenAIModelClient, TraeModelClient, load_trae_models
+from craft_agent.model import load_trae_models
+from craft_agent.runtime import create_model_client, create_registry
 from craft_agent.session.manager import SessionManager
-from craft_agent.tools import ToolRegistry, create_default_registry
+from craft_agent.tools import ToolRegistry
 from craft_agent.ui.console import AgentConsole
 
 
@@ -52,6 +53,14 @@ def _parser() -> argparse.ArgumentParser:
     models.add_argument("--provider", choices=("trae",), default="trae")
     models.add_argument("--trae-models-cache")
     models.add_argument("--json", action="store_true")
+
+    web = subparsers.add_parser("web", help="Start the local browser client")
+    web.add_argument("--workspace", default=argparse.SUPPRESS)
+    web.add_argument("--host", choices=("127.0.0.1", "localhost"), default="127.0.0.1")
+    web.add_argument("--port", type=int, default=8765)
+    web.add_argument("--provider", choices=("openai", "trae"), default=argparse.SUPPRESS)
+    web.add_argument("--model", default=argparse.SUPPRESS)
+    web.add_argument("--no-open", action="store_true")
 
     _add_common(parser)
     return parser
@@ -110,20 +119,7 @@ def _approval(console: AgentConsole):
 
 
 def _registry(run_mode: str) -> ToolRegistry:
-    registry = create_default_registry()
-    if run_mode != "plan":
-        return registry
-    allowed = {
-        "list_files",
-        "read_file",
-        "search_text",
-        "file_info",
-        "git_status",
-        "git_diff",
-        "update_plan",
-        "finish",
-    }
-    return ToolRegistry(tool for tool in registry if tool.name in allowed)
+    return create_registry(run_mode)
 
 
 def _build_loop(
@@ -150,24 +146,7 @@ def _build_loop(
     )
     state.provider = config.provider
     state.model_name = config.model
-    if config.provider == "trae":
-        model = TraeModelClient(
-            config.model,
-            conversation_id=state.session_id,
-            auth_path=config.trae_auth_path,
-            models_cache_path=config.trae_models_cache,
-            base_url=config.base_url or "https://copilot-cn.bytedance.net",
-            reasoning_effort=config.reasoning_effort,
-            max_tokens=config.max_output_tokens,
-            max_retries=config.max_api_retries,
-        )
-    else:
-        model = OpenAIModelClient(
-            config.model,
-            api_key=config.api_key,
-            base_url=config.base_url,
-            max_retries=config.max_api_retries,
-        )
+    model = create_model_client(config, state)
     return AgentLoop(
         state=state,
         config=config,
@@ -385,6 +364,18 @@ def main(argv: list[str] | None = None) -> None:
             code = _list_sessions(args)
         elif args.command == "models":
             code = _list_models(args)
+        elif args.command == "web":
+            from craft_agent.web import serve
+
+            serve(
+                args.workspace,
+                host=args.host,
+                port=args.port,
+                provider=args.provider,
+                model=args.model,
+                open_browser=not args.no_open,
+            )
+            code = 0
         elif args.command == "replay":
             code = _replay_session(args)
         elif args.command == "eval":

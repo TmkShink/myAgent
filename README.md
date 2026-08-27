@@ -14,6 +14,7 @@ replay, stopping conditions, and error recovery live in this repository.
 - Explicit inspect → plan → execute → verify → repair → review state machine
 - Native model tool calling with streaming text and bounded API retries
 - Native TRAE raw-chat integration using your local TRAE CLI login and model catalog
+- Local Web client with streaming chat, tool cards, approvals, plans, and session history
 - File read/search/edit, subprocess, Git, plan, and completion tools
 - Workspace confinement, sensitive-path protection, permission modes, timeouts
 - Parallel execution only for read-only concurrency-safe tools
@@ -87,6 +88,32 @@ contains a live access token. A resumed session remembers its provider and
 model, but credentials remain outside the session snapshot.
 
 ## Usage
+
+### Local Web client
+
+Start the browser client for the current workspace:
+
+```bash
+craft web --provider trae --model DeepSeek-V4-Flash
+```
+
+CraftAgent opens `http://127.0.0.1:8765` and keeps all execution local. Select
+the provider, model, execute/plan mode, permission profile, reasoning effort,
+and turn budget in the right panel. The UI streams model text and tool activity,
+shows token/plan progress, asks for dangerous-tool approval, supports cancellation,
+and can reopen persisted sessions. The left file tree is read-only and excludes
+credentials, `.git`, `.craft`, and the virtual environment.
+
+Useful launch options:
+
+```bash
+craft web --workspace ./project --port 9000 --no-open
+```
+
+The server deliberately accepts localhost bindings only. Keep the terminal open
+while using the page; press `Ctrl+C` to stop it.
+
+### Command line
 
 Interactive session in the current repository:
 
@@ -223,6 +250,7 @@ craft_agent/
   safety/     # paths, secrets, commands, permissions
   session/    # JSONL event storage, snapshots, replay
   ui/         # terminal presentation
+  web/        # localhost HTTP/SSE server and dependency-free browser UI
 tests/
   unit/
   integration/
@@ -244,6 +272,6 @@ key or network access.
 - Only read-only tools run concurrently; deterministic writes matter more than speed.
 - JSONL is the source of truth, while `state.json` is only a fast resume snapshot.
 - Command filtering reduces risk but does not pretend to provide perfect isolation.
-- MCP, plugins, browser control, LSP, remote execution, and multi-agent teams are
+- MCP, plugins, LSP, remote execution, and multi-agent teams are
   deliberately outside the core project so the locally implemented agent loop
   remains understandable and defensible.

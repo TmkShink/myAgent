@@ -165,9 +165,20 @@ class TraeModelClient(StreamingModelClient):
         done = False
         try:
             async for event_name, data in iter_sse(response.aiter_bytes()):
+                stripped = data.strip()
+                if stripped == "[DONE]":
+                    done = True
+                    yield ModelEvent.finish("stop", model=model)
+                    break
+                if event_name not in {"output", "token_usage", "error", "done"}:
+                    # TRAE may add keepalive/diagnostic events. They are not part
+                    # of the model response and must not break a long-running turn.
+                    continue
                 try:
                     event = json.loads(data)
                 except json.JSONDecodeError as exc:
+                    if event_name == "error":
+                        raise TraeProviderError(data[:300], code="stream_error") from exc
                     raise TraeProviderError(
                         "TRAE returned malformed SSE JSON", code="invalid_stream"
                     ) from exc

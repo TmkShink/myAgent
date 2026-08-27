@@ -30,6 +30,24 @@ JSONL trace, metrics collector, deterministic trajectory validator, and a
 YAML/JSON evaluation runner. Eval cases execute the production loop and assert
 local outcomes; there is no separate simplified evaluation-only agent.
 
+## Client surfaces
+
+The CLI and local Web client are thin client surfaces over the same `AgentLoop`,
+model factory, tool registry, session manager, and Harness. The Web server uses
+Python's standard HTTP server and a dependency-free HTML/CSS/JavaScript client.
+It does not proxy to another agent product or reproduce orchestration in the UI.
+
+`WebRunManager` owns one background asyncio worker per active task. A thread-safe
+event hub fans model deltas, tool lifecycle events, completion, and errors out to
+browser clients over SSE. Permission requests cross the synchronous tool policy
+boundary through an `ApprovalBroker`: execution blocks until the local browser
+allows or denies the request, with a bounded timeout. Cancellation interrupts
+the worker task and asks `AgentLoop` to persist a terminal cancellation state.
+
+The HTTP service binds to loopback only, has no CORS support, requires a custom
+header for mutations, sets a restrictive Content Security Policy, confines file
+browsing to the selected workspace, and omits protected internal directories.
+
 ## Control flow
 
 `AgentLoop` owns the lifecycle:
@@ -157,6 +175,8 @@ deliberately narrower than `git reset`, preserving unrelated user changes.
 - Integration tests use `ScriptedModel` and a temporary Git repository to prove
   the complete plan → edit → pytest → diff → finish flow without network access.
 - Ruff and `git diff --check` provide static and patch-level checks.
+- Browser smoke tests verify startup, responsive layout, SSE tool cards, live
+  metrics, session history, and a complete real TRAE read-only task.
 
 ## Deliberate non-goals
 

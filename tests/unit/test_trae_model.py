@@ -112,6 +112,37 @@ async def test_sse_parser_handles_utf8_chunk_boundaries() -> None:
 
 
 @pytest.mark.asyncio
+async def test_client_ignores_unknown_keepalive_and_accepts_done_sentinel(
+    tmp_path: Path,
+) -> None:
+    auth = tmp_path / "auth.json"
+    cache = tmp_path / "models.json"
+    _write_auth(auth)
+    _write_models(cache)
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        stream = (
+            "event: ping\ndata: keepalive\n\n"
+            'event: output\ndata: {"response":"OK"}\n\n'
+            "event: done\ndata: [DONE]\n\n"
+        )
+        return httpx.Response(200, text=stream)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        client = TraeModelClient(
+            "Test-Model",
+            auth_path=auth,
+            models_cache_path=cache,
+            base_url="http://localhost",
+            client=http,
+        )
+        response = await client.complete([{"role": "user", "content": "hi"}])
+
+    assert response.content == "OK"
+    assert response.finish_reason == "stop"
+
+
+@pytest.mark.asyncio
 async def test_client_maps_named_sse_and_request(tmp_path: Path) -> None:
     auth = tmp_path / "auth.json"
     cache = tmp_path / "models.json"

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>CraftAgent</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">C</div>
+          <div><strong>CraftAgent</strong><span>Local coding workspace</span></div>
+        </div>
+
+        <button id="new-session" class="new-session"><span>＋</span> 新建会话</button>
+
+        <section class="side-section sessions-section">
+          <div class="section-title"><span>最近会话</span><button id="refresh-sessions">↻</button></div>
+          <div id="sessions" class="sessions"><div class="muted">正在加载…</div></div>
+        </section>
+
+        <section class="side-section files-section">
+          <div class="section-title"><span>工作区</span><button id="files-up">↑</button></div>
+          <div id="workspace" class="workspace-path"></div>
+          <div id="files" class="files"></div>
+        </section>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="run-identity">
+            <span id="connection-dot" class="connection-dot"></span>
+            <div><strong id="session-title">新会话</strong><span id="run-subtitle">准备就绪</span></div>
+          </div>
+          <div class="top-actions">
+            <span id="phase" class="phase-chip">idle</span>
+            <button id="cancel-run" class="danger-button" disabled>停止</button>
+          </div>
+        </header>
+
+        <div class="content-grid">
+          <section class="conversation-panel">
+            <div id="welcome" class="welcome">
+              <div class="orb"><span></span></div>
+              <p class="eyebrow">LOCAL • EXPLICIT • VERIFIABLE</p>
+              <h1>把一个真实的编程任务交给我。</h1>
+              <p>我会检查代码、维护计划、调用本地工具，并用测试证据完成任务。</p>
+              <div class="suggestions">
+                <button data-prompt="先阅读项目结构，解释核心架构，不要修改文件">解释项目架构</button>
+                <button data-prompt="运行测试，定位失败原因并完成修复">修复失败测试</button>
+                <button data-prompt="检查当前 Git diff，发现问题后修复并验证">审查当前改动</button>
+              </div>
+            </div>
+            <div id="messages" class="messages" aria-live="polite"></div>
+          </section>
+
+          <aside class="inspector">
+            <section class="inspector-card">
+              <div class="inspector-title">运行配置</div>
+              <label>Provider<select id="provider"><option value="trae">TRAE</option><option value="openai">OpenAI compatible</option></select></label>
+              <label>模型<input id="model" list="model-options" autocomplete="off" /><datalist id="model-options"></datalist></label>
+              <div class="two-columns">
+                <label>模式<select id="run-mode"><option value="execute">执行</option><option value="plan">只读计划</option></select></label>
+                <label>权限<select id="permission"><option value="standard">Standard</option><option value="safe">Safe</option><option value="yolo">Yolo</option></select></label>
+              </div>
+              <div class="two-columns">
+                <label>推理<select id="reasoning"><option value="">模型默认</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option><option>ultra</option></select></label>
+                <label>最大轮次<input id="max-turns" type="number" value="40" min="1" max="200" /></label>
+              </div>
+            </section>
+
+            <section class="inspector-card metrics-card">
+              <div class="inspector-title">实时状态</div>
+              <div class="metrics">
+                <div><span>TURN</span><strong id="metric-turn">0</strong></div>
+                <div><span>INPUT</span><strong id="metric-input">0</strong></div>
+                <div><span>OUTPUT</span><strong id="metric-output">0</strong></div>
+              </div>
+            </section>
+
+            <section class="inspector-card plan-card">
+              <div class="inspector-title">任务计划 <span id="plan-count">0/0</span></div>
+              <div id="plan" class="plan"><div class="muted">Agent 创建计划后会显示在这里。</div></div>
+            </section>
+          </aside>
+        </div>
+
+        <footer class="composer-wrap">
+          <form id="composer" class="composer">
+            <textarea id="task" rows="1" placeholder="描述要完成的编程任务…" required></textarea>
+            <div class="composer-meta"><span>Enter 发送 · Shift+Enter 换行</span><button id="send" type="submit">运行 <span>↗</span></button></div>
+          </form>
+        </footer>
+      </main>
+    </div>
+
+    <div id="approval-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="approval-icon">!</div>
+        <p class="eyebrow">PERMISSION REQUEST</p>
+        <h2 id="approval-tool">需要授权</h2>
+        <p id="approval-reason"></p>
+        <div class="modal-actions"><button id="deny-approval">拒绝</button><button id="allow-approval" class="primary">允许一次</button></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

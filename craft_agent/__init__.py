@@ -3,4 +3,4 @@
 from .core.state import AgentPhase, AgentState
 
 __all__ = ["AgentPhase", "AgentState"]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
