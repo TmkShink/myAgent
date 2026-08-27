@@ -31,11 +31,14 @@ def _object(properties: dict[str, Any], required: list[str] | None = None) -> di
 BUILTIN_TOOLS = (
     Tool(
         "list_files",
-        "List files within the workspace.",
+        "List files within the workspace. Use a workspace-relative path such as '.'.",
         list_files,
         _object(
             {
-                "path": {"type": "string"},
+                "path": {
+                    "type": "string",
+                    "description": "Workspace-relative directory; use '.' for the root, never '/'.",
+                },
                 "recursive": {"type": "boolean"},
                 "max_entries": {"type": "integer", "minimum": 1},
             }
@@ -45,11 +48,14 @@ BUILTIN_TOOLS = (
     ),
     Tool(
         "read_file",
-        "Read a UTF-8 text file from the workspace.",
+        "Read a UTF-8 text file using a workspace-relative path; never use an absolute path.",
         read_file,
         _object(
             {
-                "path": {"type": "string"},
+                "path": {
+                    "type": "string",
+                    "description": "Workspace-relative file path, for example 'src/app.py'.",
+                },
                 "offset": {"type": "integer", "minimum": 0},
                 "limit": {"type": "integer", "minimum": 0},
             },
@@ -187,11 +193,32 @@ BUILTIN_TOOLS = (
     ),
     Tool(
         "update_plan",
-        "Replace the agent's execution plan.",
+        "Replace the execution plan. Each item uses step, status, and optional evidence fields.",
         update_plan,
         _object(
             {
-                "items": {"type": "array", "items": {"type": "object"}},
+                "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": _object(
+                        {
+                            "step": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "Concrete, independently verifiable plan step.",
+                            },
+                            "status": {
+                                "type": "string",
+                                "enum": ["pending", "in_progress", "completed"],
+                            },
+                            "evidence": {
+                                "type": "string",
+                                "description": "Evidence for a completed step, when available.",
+                            },
+                        },
+                        ["step", "status"],
+                    ),
+                },
             },
             ["items"],
         ),

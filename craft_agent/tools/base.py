@@ -130,6 +130,9 @@ def _validate_schema(value: Any, schema: Mapping[str, Any], *, path: str) -> Non
     }
     if expected in type_checks and not type_checks[expected](value):
         raise ValueError(f"{path} must be {expected}")
+    if "enum" in schema and value not in schema["enum"]:
+        allowed = ", ".join(repr(item) for item in schema["enum"])
+        raise ValueError(f"{path} must be one of: {allowed}")
     if expected == "object":
         properties = schema.get("properties", {})
         required = schema.get("required", [])
@@ -147,6 +150,10 @@ def _validate_schema(value: Any, schema: Mapping[str, Any], *, path: str) -> Non
     elif expected == "array" and isinstance(schema.get("items"), Mapping):
         for index, item in enumerate(value):
             _validate_schema(item, schema["items"], path=f"{path}[{index}]")
+    if "minLength" in schema and len(value) < schema["minLength"]:
+        raise ValueError(f"{path} must contain at least {schema['minLength']} characters")
+    if "minItems" in schema and len(value) < schema["minItems"]:
+        raise ValueError(f"{path} must contain at least {schema['minItems']} items")
     if "minimum" in schema and value < schema["minimum"]:
         raise ValueError(f"{path} must be at least {schema['minimum']}")
     if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:

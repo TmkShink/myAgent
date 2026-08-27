@@ -12,6 +12,7 @@ from craft_agent.model.trae import TraeModelClient, TraeProviderError
 from craft_agent.model.trae_auth import TraeAuthError, load_credential
 from craft_agent.model.trae_catalog import load_models, resolve_model
 from craft_agent.model.trae_protocol import encode_messages, encode_tools, iter_sse
+from craft_agent.tools import create_default_registry
 
 
 def _write_auth(path: Path, *, token: str = "secret-token", expired: bool = False) -> None:
@@ -95,6 +96,21 @@ def test_protocol_encodes_tool_history_and_schema() -> None:
         [{"type": "function", "function": {"name": "read_file", "parameters": {"type": "object"}}}]
     )
     assert json.loads(tools[0]["function"]["parameters"]) == {"type": "object"}
+
+
+def test_trae_protocol_preserves_nested_update_plan_contract() -> None:
+    registry = create_default_registry()
+    encoded = encode_tools([registry.require("update_plan").schema])[0]
+    parameters = json.loads(encoded["function"]["parameters"])
+    item_schema = parameters["properties"]["items"]["items"]
+
+    assert item_schema["required"] == ["step", "status"]
+    assert item_schema["additionalProperties"] is False
+    assert item_schema["properties"]["status"]["enum"] == [
+        "pending",
+        "in_progress",
+        "completed",
+    ]
 
 
 @pytest.mark.asyncio

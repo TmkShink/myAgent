@@ -90,6 +90,35 @@ def test_dispatcher_files_commands_plan_and_output_limit(tmp_path: Path) -> None
     assert dispatcher.dispatch("finish", {"summary": "done"}).success
 
 
+def test_update_plan_schema_and_validation_require_canonical_fields(tmp_path: Path) -> None:
+    registry = create_default_registry()
+    schema = registry.require("update_plan").parameters["properties"]["items"]
+    item_schema = schema["items"]
+
+    assert schema["minItems"] == 1
+    assert item_schema["required"] == ["step", "status"]
+    assert item_schema["properties"]["status"]["enum"] == [
+        "pending",
+        "in_progress",
+        "completed",
+    ]
+
+    dispatcher = ToolDispatcher(registry, ToolContext(workspace=tmp_path))
+    description_alias = dispatcher.dispatch(
+        "update_plan",
+        {"items": [{"description": "build game", "status": "in_progress"}]},
+    )
+    invalid_status = dispatcher.dispatch(
+        "update_plan",
+        {"items": [{"step": "build game", "status": "working"}]},
+    )
+    empty_plan = dispatcher.dispatch("update_plan", {"items": []})
+
+    assert not description_alias.success and "required fields: step" in description_alias.error
+    assert not invalid_status.success and "must be one of" in invalid_status.error
+    assert not empty_plan.success and "at least 1 items" in empty_plan.error
+
+
 def test_apply_patch_supports_unified_and_codex_formats(tmp_path: Path) -> None:
     context = ToolContext(workspace=tmp_path)
     dispatcher = ToolDispatcher(create_default_registry(), context)
