@@ -35,12 +35,16 @@ button { color: inherit; }
 .files-section { flex: .8; border-top: 1px solid var(--line-soft); padding-top: 16px; }
 .section-title { display: flex; justify-content: space-between; align-items: center; padding: 0 7px 8px; color: #aab2bf; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .section-title button { border: 0; background: none; color: var(--muted); cursor: pointer; }
+.workspace-actions { display: flex; align-items: center; gap: 5px; }
+.workspace-actions button:first-child { padding: 3px 6px; border: 1px solid #2b333d; border-radius: 5px; font-size: 8px; letter-spacing: .08em; }
+.workspace-actions button:hover { color: var(--accent); }
 .sessions, .files { max-height: calc(100% - 24px); overflow: auto; scrollbar-width: thin; }
 .session-item { display: block; width: 100%; margin: 2px 0; padding: 10px 9px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; text-align: left; }
 .session-item:hover, .session-item.active { background: #161b21; }
 .session-item strong { display: block; overflow: hidden; font-size: 12px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .session-item span { display: flex; justify-content: space-between; margin-top: 6px; color: #747e8d; font-size: 9px; text-transform: uppercase; }
-.workspace-path { overflow: hidden; padding: 0 7px 8px; color: #68717e; font-family: ui-monospace, monospace; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-path { display: block; overflow: hidden; width: 100%; padding: 0 7px 8px; border: 0; background: none; color: #68717e; cursor: pointer; font-family: ui-monospace, monospace; font-size: 9px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-path:hover { color: var(--accent); }
 .file-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: #aeb6c2; cursor: default; text-align: left; font-family: ui-monospace, monospace; font-size: 10px; }
 .file-item.directory { cursor: pointer; }
 .file-item:hover { background: #151a20; color: var(--text); }
@@ -137,6 +141,19 @@ button { color: inherit; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .modal-actions button { padding: 8px 13px; border: 1px solid #353b43; border-radius: 7px; background: #1a1e23; cursor: pointer; font-size: 10px; }
 .modal-actions .primary { border-color: #75cba5; background: var(--accent); color: #07110c; }
+.workspace-picker-card { width: min(620px, calc(100vw - 32px)); border-color: #33463f; }
+.workspace-path-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 18px; }
+.workspace-path-form input { min-width: 0; height: 36px; border: 1px solid #303944; border-radius: 7px; outline: none; background: #0c0f13; color: #d5dce4; padding: 0 10px; font-family: ui-monospace, monospace; font-size: 10px; }
+.workspace-path-form input:focus { border-color: #5a8a76; }
+.workspace-path-form button, .directory-toolbar button { border: 1px solid #353e48; border-radius: 7px; background: #171c22; color: #b7c0cb; cursor: pointer; font-size: 10px; }
+.workspace-path-form button { padding: 0 14px; }
+.directory-toolbar { display: flex; gap: 7px; margin: 11px 0 8px; }
+.directory-toolbar button { padding: 6px 9px; }
+.directory-toolbar button:disabled { opacity: .35; cursor: default; }
+.directory-list { height: 270px; overflow: auto; border: 1px solid #272e37; border-radius: 8px; background: #0c0f13; padding: 5px; }
+.directory-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; border: 0; border-radius: 6px; background: transparent; color: #b3bdc8; cursor: pointer; text-align: left; font-family: ui-monospace, monospace; font-size: 10px; }
+.directory-item:hover { background: #17201d; color: var(--accent); }
+.directory-item span:first-child { color: #738b80; }
 .toast { position: fixed; right: 22px; bottom: 22px; z-index: 30; max-width: 360px; padding: 11px 14px; border: 1px solid #554044; border-radius: 8px; background: #221719; color: #ffc1c1; box-shadow: 0 12px 45px #0009; font-size: 11px; }
 .muted { padding: 8px; color: #687280; font-size: 10px; line-height: 1.5; }
 

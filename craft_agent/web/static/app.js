@@ -9,6 +9,8 @@ const state = {
   toolCards: [],
   approval: null,
   traeModels: [],
+  directoryPath: "",
+  directoryParent: null,
 };
 
 async function api(path, options = {}) {
@@ -40,6 +42,8 @@ function setActive(active) {
   $("#permission").disabled = active;
   $("#reasoning").disabled = active;
   $("#max-turns").disabled = active;
+  $("#choose-workspace").disabled = active;
+  $("#workspace").disabled = active;
   $("#phase").textContent = active ? "running" : "idle";
 }
 
@@ -256,6 +260,66 @@ function parentPath(path) {
   return parts.join("/") || ".";
 }
 
+async function loadDirectories(path = "") {
+  const payload = await api(`/api/directories?path=${encodeURIComponent(path)}`);
+  state.directoryPath = payload.path;
+  state.directoryParent = payload.parent;
+  $("#workspace-path-input").value = payload.path;
+  $("#directory-parent").disabled = !payload.parent;
+  const root = $("#directory-list");
+  root.replaceChildren();
+  if (!payload.directories.length) {
+    const empty = document.createElement("div");
+    empty.className = "muted";
+    empty.textContent = "这个目录下没有可访问的子文件夹。";
+    root.append(empty);
+    return;
+  }
+  for (const directory of payload.directories) {
+    const button = document.createElement("button");
+    button.className = "directory-item";
+    const icon = document.createElement("span");
+    icon.textContent = "▸";
+    const name = document.createElement("span");
+    name.textContent = directory.name;
+    button.append(icon, name);
+    button.addEventListener("click", () => loadDirectories(directory.path).catch((error) => showToast(error.message)));
+    root.append(button);
+  }
+}
+
+async function openWorkspacePicker() {
+  if (state.active) {
+    showToast("请先停止当前任务，再切换工作区。");
+    return;
+  }
+  $("#workspace-modal").classList.remove("hidden");
+  try {
+    await loadDirectories(state.workspace);
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function activateWorkspace(workspace) {
+  if (!workspace || workspace === state.workspace) return;
+  state.workspace = workspace;
+  state.filePath = ".";
+  state.activeSession = null;
+  $("#workspace").textContent = workspace;
+  $("#workspace").title = `切换工作区 · ${workspace}`;
+  clearConversation();
+  await Promise.all([refreshSessions(), loadFiles(".")]);
+}
+
+async function confirmWorkspace() {
+  const path = $("#workspace-path-input").value.trim() || state.directoryPath;
+  const result = await api("/api/workspace", { method: "POST", body: JSON.stringify({ path }) });
+  $("#workspace-modal").classList.add("hidden");
+  await activateWorkspace(result.workspace);
+  showToast(`工作区已切换到 ${result.workspace}`);
+}
+
 function selectedModel() {
   return $("#provider").value === "trae" ? $("#trae-model").value : $("#custom-model").value.trim();
 }
@@ -324,6 +388,8 @@ function handleEvent(event) {
     setActive(false);
     appendResult(false, data.error, "runtime_error");
     showToast(data.error);
+  } else if (type === "workspace_changed") {
+    activateWorkspace(data.workspace).catch((error) => showToast(error.message));
   }
 }
 
@@ -382,7 +448,7 @@ async function bootstrap() {
     state.workspace = data.workspace;
     state.traeModels = data.trae_models || [];
     $("#workspace").textContent = data.workspace;
-    $("#workspace").title = data.workspace;
+    $("#workspace").title = `切换工作区 · ${data.workspace}`;
     $("#provider").value = data.defaults.provider || "trae";
     updateModelOptions(data.defaults.model || null);
     renderStatus(data.status);
@@ -418,6 +484,18 @@ $("#provider").addEventListener("change", () => updateModelOptions());
 $("#new-session").addEventListener("click", () => { if (!state.active) clearConversation(); });
 $("#refresh-sessions").addEventListener("click", () => refreshSessions().catch((error) => showToast(error.message)));
 $("#files-up").addEventListener("click", () => loadFiles(parentPath(state.filePath)).catch((error) => showToast(error.message)));
+$("#choose-workspace").addEventListener("click", openWorkspacePicker);
+$("#workspace").addEventListener("click", openWorkspacePicker);
+$("#cancel-workspace").addEventListener("click", () => $("#workspace-modal").classList.add("hidden"));
+$("#directory-home").addEventListener("click", () => loadDirectories("").catch((error) => showToast(error.message)));
+$("#directory-parent").addEventListener("click", () => {
+  if (state.directoryParent) loadDirectories(state.directoryParent).catch((error) => showToast(error.message));
+});
+$("#workspace-path-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  loadDirectories($("#workspace-path-input").value.trim()).catch((error) => showToast(error.message));
+});
+$("#confirm-workspace").addEventListener("click", () => confirmWorkspace().catch((error) => showToast(error.message)));
 $("#cancel-run").addEventListener("click", async () => {
   try { await api("/api/cancel", { method: "POST", body: "{}" }); } catch (error) { showToast(error.message); }
 });

@@ -60,6 +60,23 @@ def test_web_uses_a_real_select_for_trae_models() -> None:
     assert '<input id="custom-model"' in page
     assert "<datalist" not in page
     assert "for (const item of state.traeModels)" in script
+    assert 'id="choose-workspace"' in page
+    assert 'id="workspace-modal"' in page
+    assert 'api("/api/workspace"' in script
+
+
+def test_web_manager_switches_workspace_and_session_store(tmp_path: Path) -> None:
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    manager = WebRunManager(first)
+
+    selected = manager.switch_workspace(second)
+
+    assert selected == second.resolve()
+    assert manager.workspace == second.resolve()
+    assert manager.sessions.storage_dir == (second / ".craft" / "sessions").resolve()
 
 
 def test_approval_broker_blocks_until_browser_resolves() -> None:

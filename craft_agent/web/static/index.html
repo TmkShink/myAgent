@@ -23,8 +23,11 @@
         </section>
 
         <section class="side-section files-section">
-          <div class="section-title"><span>工作区</span><button id="files-up">↑</button></div>
-          <div id="workspace" class="workspace-path"></div>
+          <div class="section-title">
+            <span>工作区</span>
+            <div class="workspace-actions"><button id="choose-workspace" title="切换工作区">切换</button><button id="files-up" title="返回上级目录">↑</button></div>
+          </div>
+          <button id="workspace" class="workspace-path" title="切换工作区"></button>
           <div id="files" class="files"></div>
         </section>
       </aside>
@@ -107,6 +110,27 @@
         <h2 id="approval-tool">需要授权</h2>
         <p id="approval-reason"></p>
         <div class="modal-actions"><button id="deny-approval">拒绝</button><button id="allow-approval" class="primary">允许一次</button></div>
+      </div>
+    </div>
+
+    <div id="workspace-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="workspace-modal-title">
+      <div class="modal-card workspace-picker-card">
+        <p class="eyebrow">LOCAL WORKSPACE</p>
+        <h2 id="workspace-modal-title">选择 Agent 工作区</h2>
+        <p>选择后，文件读写、命令执行和会话记录都会切换到该目录。</p>
+        <form id="workspace-path-form" class="workspace-path-form">
+          <input id="workspace-path-input" aria-label="工作区绝对路径" autocomplete="off" spellcheck="false" />
+          <button type="submit">前往</button>
+        </form>
+        <div class="directory-toolbar">
+          <button id="directory-home" type="button">⌂ 主目录</button>
+          <button id="directory-parent" type="button">↑ 上一级</button>
+        </div>
+        <div id="directory-list" class="directory-list"><div class="muted">正在加载…</div></div>
+        <div class="modal-actions">
+          <button id="cancel-workspace" type="button">取消</button>
+          <button id="confirm-workspace" class="primary" type="button">选择此文件夹</button>
+        </div>
       </div>
     </div>
 

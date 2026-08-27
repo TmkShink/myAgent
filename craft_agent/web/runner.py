@@ -163,6 +163,21 @@ class WebRunManager:
         with self._lock:
             return self._thread is not None and self._thread.is_alive()
 
+    def switch_workspace(self, workspace: str | Path) -> Path:
+        selected = Path(workspace).expanduser().resolve()
+        if not selected.is_dir():
+            raise ValueError(f"Workspace does not exist or is not a directory: {selected}")
+        if not os.access(selected, os.R_OK | os.W_OK | os.X_OK):
+            raise ValueError(f"Workspace must be readable and writable: {selected}")
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                raise RuntimeError("cannot switch workspace while an agent run is active")
+            self.workspace = selected
+            self.sessions = SessionManager(selected / ".craft" / "sessions")
+            self._state = None
+        self.events.publish("workspace_changed", workspace=str(selected))
+        return selected
+
     def status(self) -> dict[str, Any]:
         with self._lock:
             state = self._state
