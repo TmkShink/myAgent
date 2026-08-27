@@ -41,6 +41,16 @@ def test_event_hub_replays_history_and_fans_out() -> None:
     hub.unsubscribe(subscriber)
 
 
+def test_web_defaults_to_trae(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("CRAFT_PROVIDER", raising=False)
+    monkeypatch.delenv("CRAFT_MODEL", raising=False)
+
+    manager = WebRunManager(tmp_path)
+
+    assert manager.default_provider == "trae"
+    assert manager.default_model == "DeepSeek-V4-Flash"
+
+
 def test_approval_broker_blocks_until_browser_resolves() -> None:
     hub = EventHub()
     broker = ApprovalBroker(hub, timeout_seconds=2)

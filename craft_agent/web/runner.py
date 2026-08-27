@@ -142,7 +142,7 @@ class WebRunManager:
         self.sessions = SessionManager(self.workspace / ".craft" / "sessions")
         self.events = EventHub()
         self.approvals = ApprovalBroker(self.events)
-        selected_provider = default_provider or os.getenv("CRAFT_PROVIDER", "openai")
+        selected_provider = default_provider or os.getenv("CRAFT_PROVIDER", "trae")
         if selected_provider not in {"openai", "trae"}:
             raise ValueError("provider must be openai or trae")
         self.default_provider = selected_provider

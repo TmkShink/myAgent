@@ -109,7 +109,7 @@ class CraftRequestHandler(BaseHTTPRequestHandler):
             {
                 "workspace": str(self.server.manager.workspace),
                 "defaults": {
-                    "provider": self.server.manager.default_provider or "openai",
+                    "provider": self.server.manager.default_provider or "trae",
                     "model": self.server.manager.default_model,
                 },
                 "trae_models": trae_models,

@@ -94,8 +94,12 @@ model, but credentials remain outside the session snapshot.
 Start the browser client for the current workspace:
 
 ```bash
-craft web --provider trae --model DeepSeek-V4-Flash
+craft web
 ```
+
+The Web client defaults to TRAE with `DeepSeek-V4-Flash`. You can still override
+either value from the right-side configuration panel or with launch flags such
+as `--provider openai --model gpt-4.1-mini`.
 
 CraftAgent opens `http://127.0.0.1:8765` and keeps all execution local. Select
 the provider, model, execute/plan mode, permission profile, reasoning effort,
