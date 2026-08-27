@@ -10,7 +10,7 @@ from craft_agent.config import AgentConfig, ensure_workspace
 from craft_agent.core.loop import AgentLoop, AgentRunResult
 from craft_agent.core.state import AgentPhase, AgentState
 from craft_agent.harness import EvalCase, EvalRunner, EvalSuite, SessionReplay
-from craft_agent.model import OpenAIModelClient
+from craft_agent.model import OpenAIModelClient, TraeModelClient, load_trae_models
 from craft_agent.session.manager import SessionManager
 from craft_agent.tools import ToolRegistry, create_default_registry
 from craft_agent.ui.console import AgentConsole
@@ -48,6 +48,11 @@ def _parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--report")
     _add_common(evaluate, suppress_defaults=True)
 
+    models = subparsers.add_parser("models", help="List models exposed by a provider")
+    models.add_argument("--provider", choices=("trae",), default="trae")
+    models.add_argument("--trae-models-cache")
+    models.add_argument("--json", action="store_true")
+
     _add_common(parser)
     return parser
 
@@ -57,6 +62,20 @@ def _add_common(parser: argparse.ArgumentParser, *, suppress_defaults: bool = Fa
     optional_default = argparse.SUPPRESS if suppress_defaults else None
     parser.add_argument("--workspace", default=default)
     parser.add_argument("--model", default=optional_default)
+    parser.add_argument(
+        "--provider",
+        choices=("openai", "trae"),
+        default=argparse.SUPPRESS if suppress_defaults else None,
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        choices=("minimal", "low", "medium", "high", "xhigh", "max", "ultra"),
+        default=optional_default,
+    )
+    parser.add_argument("--max-output-tokens", type=int, default=optional_default)
+    parser.add_argument("--trae-auth-path", default=optional_default)
+    parser.add_argument("--trae-models-cache", default=optional_default)
+    parser.add_argument("--trae-base-url", default=optional_default)
     parser.add_argument(
         "--permission-mode",
         choices=("safe", "standard", "yolo"),
@@ -116,19 +135,39 @@ def _build_loop(
     run_mode: str,
 ) -> AgentLoop:
     config = AgentConfig.from_env(
-        model=args.model,
+        model=args.model or state.model_name or None,
+        provider=args.provider or state.provider or None,
         permission_mode=args.permission_mode or state.permission_mode,
         max_turns=args.max_turns,
         max_cost_usd=args.max_cost,
         max_seconds=args.max_seconds,
         trace=args.trace,
+        reasoning_effort=args.reasoning_effort,
+        max_output_tokens=args.max_output_tokens,
+        trae_auth_path=args.trae_auth_path,
+        trae_models_cache=args.trae_models_cache,
+        trae_base_url=args.trae_base_url,
     )
-    model = OpenAIModelClient(
-        config.model,
-        api_key=config.api_key,
-        base_url=config.base_url,
-        max_retries=config.max_api_retries,
-    )
+    state.provider = config.provider
+    state.model_name = config.model
+    if config.provider == "trae":
+        model = TraeModelClient(
+            config.model,
+            conversation_id=state.session_id,
+            auth_path=config.trae_auth_path,
+            models_cache_path=config.trae_models_cache,
+            base_url=config.base_url or "https://copilot-cn.bytedance.net",
+            reasoning_effort=config.reasoning_effort,
+            max_tokens=config.max_output_tokens,
+            max_retries=config.max_api_retries,
+        )
+    else:
+        model = OpenAIModelClient(
+            config.model,
+            api_key=config.api_key,
+            base_url=config.base_url,
+            max_retries=config.max_api_retries,
+        )
     return AgentLoop(
         state=state,
         config=config,
@@ -150,6 +189,8 @@ async def _run_task(args: argparse.Namespace, *, run_mode: str) -> AgentRunResul
         workspace=str(workspace),
         run_mode=run_mode,
         permission_mode=args.permission_mode or "standard",
+        provider=args.provider or "",
+        model_name=args.model or "",
     )
     sessions.create(state)
     console = AgentConsole(quiet=args.quiet)
@@ -197,6 +238,8 @@ async def _interactive_new(args: argparse.Namespace) -> int:
         workspace=str(workspace),
         run_mode="execute",
         permission_mode=args.permission_mode or "standard",
+        provider=args.provider or "",
+        model_name=args.model or "",
     )
     sessions.create(state)
     console = AgentConsole(quiet=args.quiet)
@@ -260,6 +303,28 @@ def _list_sessions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _list_models(args: argparse.Namespace) -> int:
+    models = load_trae_models(args.trae_models_cache)
+    payload = [
+        {
+            "model": item.slug,
+            "variant": item.variant,
+            "context_window": item.context_window,
+            "reasoning_levels": list(item.reasoning_levels),
+        }
+        for item in models
+    ]
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        for item in payload:
+            levels = ",".join(item["reasoning_levels"]) or "-"
+            print(
+                f"{item['model']:30} context={item['context_window'] or '-':>8} reasoning={levels}"
+            )
+    return 0
+
+
 def _replay_session(args: argparse.Namespace) -> int:
     workspace = ensure_workspace(args.workspace)
     sessions = _session_manager(workspace)
@@ -318,6 +383,8 @@ def main(argv: list[str] | None = None) -> None:
     try:
         if args.command == "sessions":
             code = _list_sessions(args)
+        elif args.command == "models":
+            code = _list_models(args)
         elif args.command == "replay":
             code = _replay_session(args)
         elif args.command == "eval":

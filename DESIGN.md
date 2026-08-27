@@ -53,6 +53,14 @@ The provider-neutral `ModelClient` exposes streaming events and an aggregated
 `complete` operation. `OpenAIModelClient` translates the Chat Completions wire
 format into internal `ModelEvent`, `ModelResponse`, and `ToolCall` values.
 
+`TraeModelClient` is an independent raw-chat protocol adapter. It resolves a
+human-facing model slug from TRAE CLI's local model cache, reloads the current
+credential for every request, translates the same provider-neutral history and
+tool schemas to TRAE's wire format, and parses named SSE events for output,
+tool-call fragments, token usage, completion, and errors. A fresh request ID is
+created per call while the CraftAgent session ID remains the stable TRAE
+conversation ID. Tokens are never persisted in agent state or traces.
+
 Only pre-stream request creation is retried. Replaying a partially consumed
 stream could duplicate output or execute a corrupt partial tool call, so stream
 interruptions fail the turn instead. Invalid or incomplete tool-call JSON is
@@ -142,7 +150,8 @@ deliberately narrower than `git reset`, preserving unrelated user changes.
 
 ## Verification strategy
 
-- Unit tests cover model-stream assembly, retry policy, schemas, path and command
+- Unit tests cover both provider protocols, SSE chunk boundaries, credential and
+  model-catalog validation, model-stream assembly, retry policy, schemas, path and command
   safety, permissions, file editing, checkpoints, compaction, session replay,
   state serialization, CLI parsing, and completion policy.
 - Integration tests use `ScriptedModel` and a temporary Git repository to prove

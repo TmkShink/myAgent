@@ -1,7 +1,7 @@
 # CraftAgent
 
 CraftAgent is a local coding agent built from first principles. It talks to an
-OpenAI-compatible model, exposes carefully validated local tools, maintains its
+OpenAI-compatible or TRAE model, exposes carefully validated local tools, maintains its
 own conversation and task state, and loops until the requested programming task
 is implemented and verified.
 
@@ -13,6 +13,7 @@ replay, stopping conditions, and error recovery live in this repository.
 
 - Explicit inspect → plan → execute → verify → repair → review state machine
 - Native model tool calling with streaming text and bounded API retries
+- Native TRAE raw-chat integration using your local TRAE CLI login and model catalog
 - File read/search/edit, subprocess, Git, plan, and completion tools
 - Workspace confinement, sensitive-path protection, permission modes, timeouts
 - Parallel execution only for read-only concurrency-safe tools
@@ -46,6 +47,44 @@ export CRAFT_OUTPUT_COST_PER_MILLION='1.60'
 ```
 
 `OPENAI_API_KEY` and `OPENAI_BASE_URL` are accepted as fallbacks.
+
+### Use models from TRAE
+
+This integration talks directly to TRAE's raw-chat API. It does not wrap TRAE
+CLI as another agent and does not depend on an agent framework. CraftAgent owns
+message conversion, tool definitions, SSE parsing, retries, session state, and
+local execution.
+
+First install and log in to the internal TRAE CLI once. CraftAgent then reloads
+`~/.trae/cli/auth.json` before every request, so no model API key or repeated
+`export` is required:
+
+```bash
+traecli login
+craft models --provider trae
+craft run "Inspect this project and fix its failing tests" \
+  --provider trae --model DeepSeek-V4-Flash
+```
+
+You can make TRAE the default in your shell profile or an untracked `.env` file
+used by your launcher:
+
+```bash
+export CRAFT_PROVIDER=trae
+export CRAFT_MODEL=DeepSeek-V4-Flash
+```
+
+Useful optional controls:
+
+```bash
+craft run "..." --provider trae --model GPT-5.6-Sol \
+  --reasoning-effort high --max-output-tokens 32768
+```
+
+Advanced overrides are `TRAE_AUTH_PATH`, `TRAE_MODELS_CACHE`, and
+`TRAE_BASE_URL` (or the matching CLI flags). Never commit `auth.json`: it
+contains a live access token. A resumed session remembers its provider and
+model, but credentials remain outside the session snapshot.
 
 ## Usage
 
@@ -178,7 +217,7 @@ confirmation. For hostile code, run it inside a separate container or VM.
 craft_agent/
   harness/    # hooks, budgets, trace/replay, evaluation runner
   core/       # state, events, loop, completion policy
-  model/      # provider-neutral types and OpenAI-compatible adapter
+  model/      # provider-neutral types plus OpenAI-compatible and TRAE adapters
   context/    # prompt construction, project instructions, compaction
   tools/      # schemas, registry, dispatcher, local tools
   safety/     # paths, secrets, commands, permissions

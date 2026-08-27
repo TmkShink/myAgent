@@ -28,3 +28,15 @@ def test_harness_commands_parse() -> None:
     assert replay.json is True
     assert evaluate.command == "eval"
     assert evaluate.max_seconds == 60
+
+
+def test_trae_provider_and_model_catalog_commands_parse() -> None:
+    parser = _parser()
+
+    run = parser.parse_args(["run", "task", "--provider", "trae", "--model", "DeepSeek-V4-Flash"])
+    models = parser.parse_args(["models", "--provider", "trae", "--json"])
+
+    assert run.provider == "trae"
+    assert run.model == "DeepSeek-V4-Flash"
+    assert models.command == "models"
+    assert models.json is True

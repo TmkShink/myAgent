@@ -45,6 +45,8 @@ class AgentState:
     current_task: str = ""
     run_mode: str = "execute"
     permission_mode: str = "standard"
+    provider: str = "openai"
+    model_name: str = ""
     phase: AgentPhase = AgentPhase.INSPECT
     messages: list[dict[str, Any]] = field(default_factory=list)
     plan_items: list[PlanItem] = field(default_factory=list)
@@ -79,6 +81,8 @@ class AgentState:
         state.current_task = raw.get("current_task", "")
         state.run_mode = raw.get("run_mode", "execute")
         state.permission_mode = raw.get("permission_mode", "standard")
+        state.provider = raw.get("provider", "openai")
+        state.model_name = raw.get("model_name", "")
         state.messages = raw.get("messages", [])
         state.plan_items = [PlanItem.from_dict(item) for item in raw.get("plan_items", [])]
         state.turn_count = raw.get("turn_count", 0)
