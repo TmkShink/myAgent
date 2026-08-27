@@ -1,0 +1,14 @@
+name: craft-agent-smoke
+cases:
+  - id: add-health-check
+    workspace: examples/fixtures/sample-project
+    task: Add a health_check function that returns "ok", then run the relevant tests.
+    mode: execute
+    expect:
+      success: true
+      files_exist:
+        - health.py
+      files_contain:
+        health.py:
+          - "def health_check"
+          - "return \"ok\""
