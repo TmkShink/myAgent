@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import mimetypes
-import os
 import queue
 import sys
 import threading
@@ -17,6 +16,7 @@ from craft_agent.config import ensure_workspace
 from craft_agent.model import load_trae_models
 from craft_agent.safety import WorkspaceGuard
 
+from .native_picker import choose_directory
 from .runner import WebRunManager
 
 STATIC_DIR = Path(__file__).with_name("static")
@@ -53,8 +53,6 @@ class CraftRequestHandler(BaseHTTPRequestHandler):
                 self._session(unquote(parsed.path.removeprefix("/api/sessions/")))
             elif parsed.path == "/api/files":
                 self._files(parse_qs(parsed.query).get("path", ["."])[0])
-            elif parsed.path == "/api/directories":
-                self._directories(parse_qs(parsed.query).get("path", [""])[0])
             elif parsed.path == "/api/events":
                 self._event_stream()
             elif parsed.path == "/healthz":
@@ -73,8 +71,8 @@ class CraftRequestHandler(BaseHTTPRequestHandler):
             payload = self._read_json()
             if parsed.path == "/api/runs":
                 self._start_run(payload)
-            elif parsed.path == "/api/workspace":
-                self._switch_workspace(payload)
+            elif parsed.path == "/api/workspace/picker":
+                self._pick_workspace()
             elif parsed.path == "/api/cancel":
                 cancelled = self.server.manager.cancel()
                 self._json(HTTPStatus.OK, {"cancelled": cancelled})
@@ -233,35 +231,16 @@ class CraftRequestHandler(BaseHTTPRequestHandler):
             )
         self._json(HTTPStatus.OK, {"path": relative, "items": items[:500]})
 
-    def _directories(self, requested: str) -> None:
-        target = Path(requested).expanduser().resolve() if requested else Path.home().resolve()
-        if not target.is_dir():
-            raise ValueError(f"directory does not exist: {target}")
-        if not os.access(target, os.R_OK | os.X_OK):
-            raise ValueError(f"directory is not readable: {target}")
-        directories = []
-        for child in sorted(target.iterdir(), key=lambda item: item.name.casefold()):
-            try:
-                if not child.is_dir() or not os.access(child, os.R_OK | os.X_OK):
-                    continue
-                directories.append({"name": child.name, "path": str(child.resolve())})
-            except OSError:
-                continue
-        self._json(
-            HTTPStatus.OK,
-            {
-                "path": str(target),
-                "parent": str(target.parent) if target.parent != target else None,
-                "directories": directories[:500],
-            },
-        )
-
-    def _switch_workspace(self, payload: dict[str, Any]) -> None:
-        path = str(payload.get("path") or "").strip()
-        if not path:
-            raise ValueError("workspace path must not be empty")
-        workspace = self.server.manager.switch_workspace(path)
-        self._json(HTTPStatus.OK, {"workspace": str(workspace)})
+    def _pick_workspace(self) -> None:
+        selected = choose_directory(self.server.manager.workspace)
+        if selected is None:
+            self._json(
+                HTTPStatus.OK,
+                {"cancelled": True, "workspace": str(self.server.manager.workspace)},
+            )
+            return
+        workspace = self.server.manager.switch_workspace(selected)
+        self._json(HTTPStatus.OK, {"cancelled": False, "workspace": str(workspace)})
 
     def _start_run(self, payload: dict[str, Any]) -> None:
         task = str(payload.get("task") or "")

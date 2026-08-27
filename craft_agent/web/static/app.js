@@ -9,8 +9,7 @@ const state = {
   toolCards: [],
   approval: null,
   traeModels: [],
-  directoryPath: "",
-  directoryParent: null,
+  pickingWorkspace: false,
 };
 
 async function api(path, options = {}) {
@@ -260,44 +259,31 @@ function parentPath(path) {
   return parts.join("/") || ".";
 }
 
-async function loadDirectories(path = "") {
-  const payload = await api(`/api/directories?path=${encodeURIComponent(path)}`);
-  state.directoryPath = payload.path;
-  state.directoryParent = payload.parent;
-  $("#workspace-path-input").value = payload.path;
-  $("#directory-parent").disabled = !payload.parent;
-  const root = $("#directory-list");
-  root.replaceChildren();
-  if (!payload.directories.length) {
-    const empty = document.createElement("div");
-    empty.className = "muted";
-    empty.textContent = "这个目录下没有可访问的子文件夹。";
-    root.append(empty);
-    return;
-  }
-  for (const directory of payload.directories) {
-    const button = document.createElement("button");
-    button.className = "directory-item";
-    const icon = document.createElement("span");
-    icon.textContent = "▸";
-    const name = document.createElement("span");
-    name.textContent = directory.name;
-    button.append(icon, name);
-    button.addEventListener("click", () => loadDirectories(directory.path).catch((error) => showToast(error.message)));
-    root.append(button);
-  }
-}
-
 async function openWorkspacePicker() {
+  if (state.pickingWorkspace) return;
   if (state.active) {
     showToast("请先停止当前任务，再切换工作区。");
     return;
   }
-  $("#workspace-modal").classList.remove("hidden");
+  const button = $("#choose-workspace");
+  const label = button.textContent;
+  state.pickingWorkspace = true;
+  button.disabled = true;
+  $("#workspace").disabled = true;
+  button.textContent = "选择中…";
   try {
-    await loadDirectories(state.workspace);
+    const result = await api("/api/workspace/picker", { method: "POST", body: "{}" });
+    if (!result.cancelled) {
+      await activateWorkspace(result.workspace);
+      showToast(`工作区已切换到 ${result.workspace}`);
+    }
   } catch (error) {
     showToast(error.message);
+  } finally {
+    state.pickingWorkspace = false;
+    button.textContent = label;
+    button.disabled = state.active;
+    $("#workspace").disabled = state.active;
   }
 }
 
@@ -310,14 +296,6 @@ async function activateWorkspace(workspace) {
   $("#workspace").title = `切换工作区 · ${workspace}`;
   clearConversation();
   await Promise.all([refreshSessions(), loadFiles(".")]);
-}
-
-async function confirmWorkspace() {
-  const path = $("#workspace-path-input").value.trim() || state.directoryPath;
-  const result = await api("/api/workspace", { method: "POST", body: JSON.stringify({ path }) });
-  $("#workspace-modal").classList.add("hidden");
-  await activateWorkspace(result.workspace);
-  showToast(`工作区已切换到 ${result.workspace}`);
 }
 
 function selectedModel() {
@@ -486,16 +464,6 @@ $("#refresh-sessions").addEventListener("click", () => refreshSessions().catch((
 $("#files-up").addEventListener("click", () => loadFiles(parentPath(state.filePath)).catch((error) => showToast(error.message)));
 $("#choose-workspace").addEventListener("click", openWorkspacePicker);
 $("#workspace").addEventListener("click", openWorkspacePicker);
-$("#cancel-workspace").addEventListener("click", () => $("#workspace-modal").classList.add("hidden"));
-$("#directory-home").addEventListener("click", () => loadDirectories("").catch((error) => showToast(error.message)));
-$("#directory-parent").addEventListener("click", () => {
-  if (state.directoryParent) loadDirectories(state.directoryParent).catch((error) => showToast(error.message));
-});
-$("#workspace-path-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  loadDirectories($("#workspace-path-input").value.trim()).catch((error) => showToast(error.message));
-});
-$("#confirm-workspace").addEventListener("click", () => confirmWorkspace().catch((error) => showToast(error.message)));
 $("#cancel-run").addEventListener("click", async () => {
   try { await api("/api/cancel", { method: "POST", body: "{}" }); } catch (error) { showToast(error.message); }
 });

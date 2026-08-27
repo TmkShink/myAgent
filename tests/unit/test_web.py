@@ -3,11 +3,13 @@ from __future__ import annotations
 import json
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from craft_agent.model import ModelResponse, ScriptedModel, ToolCall
+from craft_agent.web import native_picker
 from craft_agent.web.runner import ApprovalBroker, EventHub, WebRunManager
 from craft_agent.web.server import WebServer
 
@@ -61,8 +63,8 @@ def test_web_uses_a_real_select_for_trae_models() -> None:
     assert "<datalist" not in page
     assert "for (const item of state.traeModels)" in script
     assert 'id="choose-workspace"' in page
-    assert 'id="workspace-modal"' in page
-    assert 'api("/api/workspace"' in script
+    assert 'id="workspace-modal"' not in page
+    assert 'api("/api/workspace/picker"' in script
 
 
 def test_web_manager_switches_workspace_and_session_store(tmp_path: Path) -> None:
@@ -77,6 +79,40 @@ def test_web_manager_switches_workspace_and_session_store(tmp_path: Path) -> Non
     assert selected == second.resolve()
     assert manager.workspace == second.resolve()
     assert manager.sessions.storage_dir == (second / ".craft" / "sessions").resolve()
+
+
+def test_macos_native_picker_returns_selected_directory(
+    tmp_path: Path, monkeypatch
+) -> None:
+    selected = tmp_path / "selected"
+    selected.mkdir()
+    monkeypatch.setattr(native_picker.sys, "platform", "darwin")
+    monkeypatch.setattr(native_picker.shutil, "which", lambda name: "/usr/bin/osascript")
+    monkeypatch.setattr(
+        native_picker.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=f"{selected}\n", stderr=""
+        ),
+    )
+
+    assert native_picker.choose_directory(tmp_path) == selected.resolve()
+
+
+def test_native_picker_cancel_keeps_workspace(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(native_picker.sys, "platform", "darwin")
+    monkeypatch.setattr(native_picker.shutil, "which", lambda name: "/usr/bin/osascript")
+    monkeypatch.setattr(
+        native_picker.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout=f"{native_picker._CANCELLED}\n",
+            stderr="",
+        ),
+    )
+
+    assert native_picker.choose_directory(tmp_path) is None
 
 
 def test_approval_broker_blocks_until_browser_resolves() -> None:
